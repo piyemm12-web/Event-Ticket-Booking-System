@@ -1,4 +1,5 @@
 const db = require("./express-sqlite/database/db");
+const users = db.prepare("SELECT * FROM users").all();
 
 const express = require('express');
 const authRoutes = require('./routes/auth');
@@ -22,3 +23,4 @@ app.get('/api/protected', authenticateToken, (req, res) => {
 app.listen(PORT, () => {
   console.log(`Server running at http://localhost:${PORT}`);
 });
+console.log("Users table:", users);
