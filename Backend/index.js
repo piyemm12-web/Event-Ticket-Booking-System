@@ -1,3 +1,5 @@
+const db = require("./express-sqlite/database/db");
+
 const express = require('express');
 const authRoutes = require('./routes/auth');
 const { authenticateToken } = require('./middleware/auth');
