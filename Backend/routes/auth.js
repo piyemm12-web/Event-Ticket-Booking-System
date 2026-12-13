@@ -89,7 +89,8 @@ router.post('/login', validateCredentials, async (req, res) => {
         // Generate JWT
         const token = signToken({
             id: user.id,
-            username: user.username
+            username: user.username,
+            role: user.role
         });
 
         return res.json({

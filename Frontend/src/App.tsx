@@ -17,12 +17,23 @@ function App() {
     if (!token) return
 
     let active = true
-    fetchCurrentUser(token).catch(() => {
-      if (!active) return
-      clearStoredAuth()
-      setToken(null)
-      setUser(null)
-    })
+    fetchCurrentUser(token)
+      .then((data) => {
+        if (!active || !data.user) return
+        const verifiedUser: AuthUser = {
+          id: data.user.id,
+          username: data.user.username,
+          role: data.user.role,
+        }
+        saveStoredAuth({ token, user: verifiedUser })
+        setUser(verifiedUser)
+      })
+      .catch(() => {
+        if (!active) return
+        clearStoredAuth()
+        setToken(null)
+        setUser(null)
+      })
 
     return () => {
       active = false
