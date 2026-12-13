@@ -1,3 +1,6 @@
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env'), quiet: true });
+
 const db = require("./express-sqlite/database/db");
 const users = db.prepare("SELECT * FROM users").all();
 
