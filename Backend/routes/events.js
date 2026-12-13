@@ -72,6 +72,113 @@ function isDuplicateCode(error) {
         error.code === 'SQLITE_CONSTRAINT_PRIMARYKEY';
 }
 
+const DEFAULT_PAGE_LIMIT = 12;
+const MAX_PAGE_LIMIT = 100;
+
+function encodeCursor(event) {
+    return Buffer.from(
+        JSON.stringify({
+            event_datetime: event.event_datetime,
+            id: event.id
+        }),
+        'utf8'
+    ).toString('base64url');
+}
+
+function decodeCursor(rawCursor) {
+    if (typeof rawCursor !== 'string' || rawCursor.trim().length === 0) {
+        return null;
+    }
+
+    try {
+        const parsed = JSON.parse(
+            Buffer.from(rawCursor.trim(), 'base64url').toString('utf8')
+        );
+        if (
+            parsed &&
+            typeof parsed.event_datetime === 'string' &&
+            parsed.event_datetime.length > 0 &&
+            typeof parsed.id === 'string' &&
+            parsed.id.length > 0
+        ) {
+            return {
+                event_datetime: parsed.event_datetime,
+                id: parsed.id
+            };
+        }
+        return null;
+    } catch {
+        return null;
+    }
+}
+
+function parsePaginationQuery(query) {
+    let limit = DEFAULT_PAGE_LIMIT;
+    if (query.limit !== undefined) {
+        const parsedLimit = Number(query.limit);
+        if (
+            String(query.limit).trim() === '' ||
+            !Number.isSafeInteger(parsedLimit) ||
+            parsedLimit < 1 ||
+            parsedLimit > MAX_PAGE_LIMIT
+        ) {
+            return {
+                error: `limit must be a whole number between 1 and ${MAX_PAGE_LIMIT}`
+            };
+        }
+        limit = parsedLimit;
+    }
+
+    let cursor = null;
+    if (query.cursor !== undefined && String(query.cursor).trim() !== '') {
+        cursor = decodeCursor(query.cursor);
+        if (!cursor) {
+            return { error: 'Invalid pagination cursor' };
+        }
+    }
+
+    return { limit, cursor };
+}
+
+function queryPaginatedEvents({ conditions, params, limit, cursor }) {
+    const whereClause = conditions.join(' AND ');
+    const total = db.prepare(`
+        SELECT COUNT(*) AS count
+        FROM events
+        WHERE ${whereClause}
+    `).get(...params).count;
+
+    const queryConditions = [...conditions];
+    const queryParams = [...params];
+
+    if (cursor) {
+        queryConditions.push('(event_datetime > ? OR (event_datetime = ? AND id > ?))');
+        queryParams.push(cursor.event_datetime, cursor.event_datetime, cursor.id);
+    }
+
+    const rows = db.prepare(`
+        SELECT *
+        FROM events
+        WHERE ${queryConditions.join(' AND ')}
+        ORDER BY event_datetime ASC, id ASC
+        LIMIT ?
+    `).all(...queryParams, limit + 1);
+
+    const hasMore = rows.length > limit;
+    const events = hasMore ? rows.slice(0, limit) : rows;
+    const nextCursor = hasMore ? encodeCursor(events[events.length - 1]) : null;
+
+    return {
+        events,
+        pagination: {
+            limit,
+            total,
+            hasMore,
+            nextCursor
+        }
+    };
+}
+
 // Create event - Admin only
 router.post(
     '/',
@@ -146,15 +253,20 @@ router.post(
 
 // Get all upcoming events
 router.get('/', (req, res) => {
-    try {
-        const events = db.prepare(`
-            SELECT *
-            FROM events
-            WHERE event_datetime > ?
-            ORDER BY event_datetime ASC
-        `).all(new Date().toISOString());
+    const { limit, cursor, error: paginationError } = parsePaginationQuery(req.query);
+    if (paginationError) {
+        return res.status(400).json({ error: paginationError });
+    }
 
-        return res.json({ events });
+    try {
+        const result = queryPaginatedEvents({
+            conditions: ['event_datetime > ?'],
+            params: [new Date().toISOString()],
+            limit,
+            cursor
+        });
+
+        return res.json(result);
     } catch (error) {
         console.error('Fetch events error:', error);
         return res.status(500).json({
@@ -165,6 +277,11 @@ router.get('/', (req, res) => {
 
 // Search and filter events
 router.get('/search', (req, res) => {
+    const { limit, cursor, error: paginationError } = parsePaginationQuery(req.query);
+    if (paginationError) {
+        return res.status(400).json({ error: paginationError });
+    }
+
     const {
         name,
         venue,
@@ -251,14 +368,14 @@ router.get('/search', (req, res) => {
     }
 
     try {
-        const events = db.prepare(`
-            SELECT *
-            FROM events
-            WHERE ${conditions.join(' AND ')}
-            ORDER BY event_datetime ASC
-        `).all(...params);
+        const result = queryPaginatedEvents({
+            conditions,
+            params,
+            limit,
+            cursor
+        });
 
-        return res.json({ events });
+        return res.json(result);
     } catch (error) {
         console.error('Search events error:', error);
         return res.status(500).json({

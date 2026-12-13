@@ -150,6 +150,46 @@ describe('Events API', () => {
             expect(response.status).toBe(200);
             expect(response.body.events[0].name).toBe('Tech Conference');
         });
+
+        test('supports cursor-based infinite pagination across pages', async () => {
+            const sameTime = new Date(Date.now() + 86400000 * 5).toISOString();
+            const laterTime = new Date(Date.now() + 86400000 * 15).toISOString();
+
+            for (const payload of [
+                { ...eventData, event_code: 'EVT-PG-1', name: 'Event A', event_datetime: sameTime },
+                { ...eventData, event_code: 'EVT-PG-2', name: 'Event B', event_datetime: sameTime },
+                { ...eventData, event_code: 'EVT-PG-3', name: 'Event C', event_datetime: laterTime }
+            ]) {
+                await request(app)
+                    .post('/api/events')
+                    .set('Authorization', `Bearer ${adminToken}`)
+                    .send(payload);
+            }
+
+            const page1 = await request(app).get('/api/events?limit=2');
+            expect(page1.status).toBe(200);
+            expect(page1.body.events).toHaveLength(2);
+            expect(page1.body.pagination.total).toBe(3);
+            expect(page1.body.pagination.hasMore).toBe(true);
+            expect(typeof page1.body.pagination.nextCursor).toBe('string');
+
+            const page2 = await request(app).get(
+                `/api/events?limit=2&cursor=${page1.body.pagination.nextCursor}`
+            );
+            expect(page2.status).toBe(200);
+            expect(page2.body.events).toHaveLength(1);
+            expect(page2.body.events[0].event_code).toBe('EVT-PG-3');
+            expect(page2.body.pagination.hasMore).toBe(false);
+            expect(page2.body.pagination.nextCursor).toBeNull();
+        });
+
+        test('rejects invalid limit and invalid cursor', async () => {
+            const badLimit = await request(app).get('/api/events?limit=0');
+            expect(badLimit.status).toBe(400);
+
+            const badCursor = await request(app).get('/api/events?cursor=not-valid');
+            expect(badCursor.status).toBe(400);
+        });
     });
 
     describe('GET /api/events/search', () => {
