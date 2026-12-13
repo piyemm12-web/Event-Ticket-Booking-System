@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { AdminEventsPage } from './components/AdminEventsPage'
 import { AuthPage } from './components/AuthPage'
 import {
   clearStoredAuth,
@@ -56,23 +57,24 @@ function App() {
     return <AuthPage onAuthSuccess={handleAuthSuccess} />
   }
 
+  const isAdmin = user.role === 'admin'
+
   return (
     <div className="min-h-screen bg-white text-black flex flex-col">
-      <header className="bg-white px-6 sm:px-10 py-4 shadow-[0_1px_12px_rgba(0,0,0,0.05)]">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-black text-white text-sm font-bold">
-              EP
+      <header className="w-full bg-white px-6 sm:px-10 lg:px-12 py-5 shadow-[0_1px_12px_rgba(0,0,0,0.05)]">
+        <div className="flex w-full items-center justify-between gap-4">
+          <div className="flex items-center">
+            <span className="font-cursive text-4xl font-bold tracking-normal text-black">
+              EventPass
             </span>
-            <span className="text-base font-semibold tracking-tight">EventPass</span>
           </div>
 
           <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2 rounded-full bg-neutral-100 px-3.5 py-1.5 text-xs">
-              <span className="h-2 w-2 rounded-full bg-black" />
+            <div className="flex items-center gap-2.5 rounded-full bg-neutral-100 px-4 py-2 text-sm">
+              <span className="h-2.5 w-2.5 rounded-full bg-black" />
               <span className="font-medium text-black">{user.username}</span>
               {user.role && (
-                <span className="rounded bg-black px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
+                <span className="rounded-md bg-black px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-white">
                   {user.role}
                 </span>
               )}
@@ -80,7 +82,7 @@ function App() {
             <button
               type="button"
               onClick={handleSignOut}
-              className="rounded-lg bg-black px-4 py-2 text-xs font-medium text-white transition hover:bg-neutral-800"
+              className="rounded-xl bg-black px-5 py-2.5 text-sm font-medium text-white transition hover:bg-neutral-800"
             >
               Sign Out
             </button>
@@ -88,19 +90,25 @@ function App() {
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center p-6 sm:p-10">
-        <div className="w-full max-w-lg rounded-2xl bg-white p-8 sm:p-10 text-center space-y-4 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.1)]">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
-            Authenticated Session
-          </p>
-          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-black">
-            Welcome, {user.username}
-          </h1>
-          <p className="text-sm leading-relaxed text-neutral-600">
-            You are signed in and ready for the next step: Upcoming Events Dashboard, search &amp;
-            filtering, ticket booking, and My Bookings.
-          </p>
-        </div>
+      <main className="flex-1">
+        {isAdmin ? (
+          <AdminEventsPage token={token} />
+        ) : (
+          <div className="flex h-full min-h-[70vh] items-center justify-center p-6 sm:p-10">
+            <div className="w-full max-w-lg rounded-2xl bg-white p-8 sm:p-10 text-center space-y-4 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.1)]">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
+                Standard User Session
+              </p>
+              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-black">
+                Welcome, {user.username}
+              </h1>
+              <p className="text-sm leading-relaxed text-neutral-600">
+                Sign in with an <span className="font-semibold text-black">admin</span> account to
+                access event creation, updates, deletion, and seat management.
+              </p>
+            </div>
+          </div>
+        )}
       </main>
     </div>
   )

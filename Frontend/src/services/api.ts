@@ -4,6 +4,7 @@ import type {
   LoginResponse,
   RegisterResponse,
 } from '../types/auth'
+import type { EventItem, EventPayload } from '../types/event'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 const AUTH_STORAGE_KEY = 'eventpass_auth'
@@ -13,10 +14,17 @@ interface StoredAuth {
   user: AuthUser
 }
 
-async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {},
+  token?: string
+): Promise<T> {
   const headers = new Headers(options.headers)
   if (options.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
+  }
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`)
   }
 
   const response = await fetch(`${API_BASE}${path}`, {
@@ -52,11 +60,68 @@ export function loginUser(credentials: AuthCredentials): Promise<LoginResponse> 
 }
 
 export function fetchCurrentUser(token: string): Promise<{ user: AuthUser }> {
-  return apiRequest<{ user: AuthUser }>('/api/auth/me', {
-    headers: {
-      Authorization: `Bearer ${token}`,
+  return apiRequest<{ user: AuthUser }>('/api/auth/me', {}, token)
+}
+
+export function fetchEvents(): Promise<{ events: EventItem[] }> {
+  return apiRequest<{ events: EventItem[] }>('/api/events')
+}
+
+export function createEvent(
+  token: string,
+  payload: EventPayload
+): Promise<{ message: string; event: EventItem }> {
+  return apiRequest<{ message: string; event: EventItem }>(
+    '/api/events',
+    {
+      method: 'POST',
+      body: JSON.stringify(payload),
     },
-  })
+    token
+  )
+}
+
+export function updateEvent(
+  token: string,
+  id: string,
+  payload: EventPayload
+): Promise<{ message: string; event: EventItem }> {
+  return apiRequest<{ message: string; event: EventItem }>(
+    `/api/events/${id}`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    },
+    token
+  )
+}
+
+export function deleteEvent(
+  token: string,
+  id: string
+): Promise<{ message: string }> {
+  return apiRequest<{ message: string }>(
+    `/api/events/${id}`,
+    {
+      method: 'DELETE',
+    },
+    token
+  )
+}
+
+export function addEventSeats(
+  token: string,
+  id: string,
+  seats: number
+): Promise<{ message: string; event: EventItem }> {
+  return apiRequest<{ message: string; event: EventItem }>(
+    `/api/events/${id}/add-seats`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ seats }),
+    },
+    token
+  )
 }
 
 export function getStoredAuth(): StoredAuth | null {
