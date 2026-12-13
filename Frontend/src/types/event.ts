@@ -25,3 +25,27 @@ export interface EventPayload {
   ticket_price: number
   seats_available: number
 }
+
+export interface EventSearchParams {
+  name?: string
+  venue?: string
+  category?: string
+  startDate?: string
+  endDate?: string
+  minPrice?: string
+  maxPrice?: string
+  limit?: number
+  cursor?: string
+}
+
+export interface PaginationMeta {
+  limit: number
+  total: number
+  hasMore: boolean
+  nextCursor: string | null
+}
+
+export interface PaginatedEventsResponse {
+  events: EventItem[]
+  pagination: PaginationMeta
+}

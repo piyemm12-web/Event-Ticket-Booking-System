@@ -4,7 +4,12 @@ import type {
   LoginResponse,
   RegisterResponse,
 } from '../types/auth'
-import type { EventItem, EventPayload } from '../types/event'
+import type {
+  EventItem,
+  EventPayload,
+  EventSearchParams,
+  PaginatedEventsResponse,
+} from '../types/event'
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 const AUTH_STORAGE_KEY = 'eventpass_auth'
@@ -63,8 +68,34 @@ export function fetchCurrentUser(token: string): Promise<{ user: AuthUser }> {
   return apiRequest<{ user: AuthUser }>('/api/auth/me', {}, token)
 }
 
-export function fetchEvents(): Promise<{ events: EventItem[] }> {
-  return apiRequest<{ events: EventItem[] }>('/api/events')
+export function fetchEvents(limit = 100): Promise<PaginatedEventsResponse> {
+  return apiRequest<PaginatedEventsResponse>(`/api/events?limit=${limit}`)
+}
+
+export function searchEvents(
+  filters: EventSearchParams
+): Promise<PaginatedEventsResponse> {
+  const params = new URLSearchParams()
+  const { limit, cursor, ...searchOnly } = filters
+  let hasSearchFilter = false
+
+  for (const [key, value] of Object.entries(searchOnly)) {
+    if (typeof value === 'string' && value.trim().length > 0) {
+      params.set(key, value.trim())
+      hasSearchFilter = true
+    }
+  }
+
+  if (typeof limit === 'number' && limit > 0) {
+    params.set('limit', String(limit))
+  }
+  if (typeof cursor === 'string' && cursor.trim().length > 0) {
+    params.set('cursor', cursor.trim())
+  }
+
+  const query = params.toString()
+  const basePath = hasSearchFilter ? '/api/events/search' : '/api/events'
+  return apiRequest<PaginatedEventsResponse>(query ? `${basePath}?${query}` : basePath)
 }
 
 export function createEvent(

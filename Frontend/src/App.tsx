@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AdminEventsPage } from './components/AdminEventsPage'
 import { AuthPage } from './components/AuthPage'
+import { EventsDashboard } from './components/EventsDashboard'
 import {
   clearStoredAuth,
   fetchCurrentUser,
@@ -9,10 +10,13 @@ import {
 } from './services/api'
 import type { AuthUser } from './types/auth'
 
+type AppTab = 'events' | 'admin'
+
 function App() {
   const initialAuth = getStoredAuth()
   const [token, setToken] = useState<string | null>(initialAuth?.token ?? null)
   const [user, setUser] = useState<AuthUser | null>(initialAuth?.user ?? null)
+  const [activeTab, setActiveTab] = useState<AppTab>('events')
 
   useEffect(() => {
     if (!token) return
@@ -45,12 +49,14 @@ function App() {
     saveStoredAuth({ token: nextToken, user: nextUser })
     setToken(nextToken)
     setUser(nextUser)
+    setActiveTab('events')
   }
 
   function handleSignOut() {
     clearStoredAuth()
     setToken(null)
     setUser(null)
+    setActiveTab('events')
   }
 
   if (!token || !user) {
@@ -58,15 +64,44 @@ function App() {
   }
 
   const isAdmin = user.role === 'admin'
+  const currentTab: AppTab = isAdmin ? activeTab : 'events'
 
   return (
     <div className="min-h-screen bg-white text-black flex flex-col">
       <header className="w-full bg-white px-6 sm:px-10 lg:px-12 py-5 shadow-[0_1px_12px_rgba(0,0,0,0.05)]">
         <div className="flex w-full items-center justify-between gap-4">
-          <div className="flex items-center">
+          <div className="flex items-center gap-8">
             <span className="font-cursive text-4xl font-bold tracking-normal text-black">
               EventPass
             </span>
+
+            <nav aria-label="Primary navigation" className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab('events')}
+                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                  currentTab === 'events'
+                    ? 'bg-black text-white'
+                    : 'text-neutral-600 hover:bg-neutral-100 hover:text-black'
+                }`}
+              >
+                Upcoming Events
+              </button>
+
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('admin')}
+                  className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                    currentTab === 'admin'
+                      ? 'bg-black text-white'
+                      : 'text-neutral-600 hover:bg-neutral-100 hover:text-black'
+                  }`}
+                >
+                  Manage Events
+                </button>
+              )}
+            </nav>
           </div>
 
           <div className="flex items-center gap-4">
@@ -91,23 +126,10 @@ function App() {
       </header>
 
       <main className="flex-1">
-        {isAdmin ? (
+        {currentTab === 'admin' && isAdmin ? (
           <AdminEventsPage token={token} />
         ) : (
-          <div className="flex h-full min-h-[70vh] items-center justify-center p-6 sm:p-10">
-            <div className="w-full max-w-lg rounded-2xl bg-white p-8 sm:p-10 text-center space-y-4 shadow-[0_24px_64px_-12px_rgba(0,0,0,0.1)]">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
-                Standard User Session
-              </p>
-              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-black">
-                Welcome, {user.username}
-              </h1>
-              <p className="text-sm leading-relaxed text-neutral-600">
-                Sign in with an <span className="font-semibold text-black">admin</span> account to
-                access event creation, updates, deletion, and seat management.
-              </p>
-            </div>
-          </div>
+          <EventsDashboard />
         )}
       </main>
     </div>

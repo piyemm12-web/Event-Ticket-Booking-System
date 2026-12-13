@@ -8,6 +8,7 @@ import {
   updateEvent,
 } from '../services/api'
 import type { EventItem, EventPayload } from '../types/event'
+import { EVENT_CATEGORIES, formatDisplayDate, formatPrice } from '../utils/format'
 
 interface AdminEventsPageProps {
   token: string
@@ -22,8 +23,6 @@ interface EventFormState {
   ticket_price: string
   seats_available: string
 }
-
-const CATEGORIES = ['concert', 'conference', 'workshop', 'sports', 'theater', 'other']
 
 const EMPTY_FORM: EventFormState = {
   event_code: '',
@@ -40,24 +39,6 @@ function toLocalDateTimeInput(isoString: string): string {
   if (Number.isNaN(date.getTime())) return ''
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
-
-function formatDisplayDate(isoString: string): string {
-  const date = new Date(isoString)
-  if (Number.isNaN(date.getTime())) return isoString
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date)
-}
-
-function formatPrice(amount: number): string {
-  if (amount === 0) return 'Free'
-  return new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 2,
-  }).format(amount)
 }
 
 export function AdminEventsPage({ token }: AdminEventsPageProps) {
@@ -381,7 +362,7 @@ export function AdminEventsPage({ token }: AdminEventsPageProps) {
                   disabled={isSaving}
                   className="w-full rounded-lg bg-white px-3.5 py-2.5 text-sm text-black capitalize outline-none transition focus:ring-2 focus:ring-black/20"
                 >
-                  {CATEGORIES.map((cat) => (
+                  {EVENT_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
                       {cat}
                     </option>
