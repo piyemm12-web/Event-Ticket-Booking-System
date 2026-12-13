@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { AdminEventsPage } from './components/AdminEventsPage'
 import { AuthPage } from './components/AuthPage'
 import { EventsDashboard } from './components/EventsDashboard'
+import { MyBookingsPage } from './components/MyBookingsPage'
 import {
   clearStoredAuth,
   fetchCurrentUser,
@@ -10,7 +11,7 @@ import {
 } from './services/api'
 import type { AuthUser } from './types/auth'
 
-type AppTab = 'events' | 'admin'
+type AppTab = 'events' | 'bookings' | 'admin'
 
 function App() {
   const initialAuth = getStoredAuth()
@@ -64,18 +65,18 @@ function App() {
   }
 
   const isAdmin = user.role === 'admin'
-  const currentTab: AppTab = isAdmin ? activeTab : 'events'
+  const currentTab: AppTab = !isAdmin && activeTab === 'admin' ? 'events' : activeTab
 
   return (
     <div className="min-h-screen bg-white text-black flex flex-col">
       <header className="w-full bg-white px-6 sm:px-10 lg:px-12 py-5 shadow-[0_1px_12px_rgba(0,0,0,0.05)]">
-        <div className="flex w-full items-center justify-between gap-4">
-          <div className="flex items-center gap-8">
+        <div className="flex w-full flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-6 sm:gap-8">
             <span className="font-cursive text-4xl font-bold tracking-normal text-black">
               EventPass
             </span>
 
-            <nav aria-label="Primary navigation" className="flex items-center gap-2">
+            <nav aria-label="Primary navigation" className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => setActiveTab('events')}
@@ -86,6 +87,18 @@ function App() {
                 }`}
               >
                 Upcoming Events
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('bookings')}
+                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                  currentTab === 'bookings'
+                    ? 'bg-black text-white'
+                    : 'text-neutral-600 hover:bg-neutral-100 hover:text-black'
+                }`}
+              >
+                My Bookings
               </button>
 
               {isAdmin && (
@@ -128,8 +141,16 @@ function App() {
       <main className="flex-1">
         {currentTab === 'admin' && isAdmin ? (
           <AdminEventsPage token={token} />
+        ) : currentTab === 'bookings' ? (
+          <MyBookingsPage
+            token={token}
+            onBrowseEvents={() => setActiveTab('events')}
+          />
         ) : (
-          <EventsDashboard />
+          <EventsDashboard
+            token={token}
+            onGoToBookings={() => setActiveTab('bookings')}
+          />
         )}
       </main>
     </div>

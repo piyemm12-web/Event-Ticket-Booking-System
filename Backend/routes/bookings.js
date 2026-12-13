@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const db = require('../express-sqlite/database/db');
 const { authenticateToken } = require('../middleware/auth');
 const authorizeRole = require('../middleware/authorize');
+const { getEventWithSeats } = require('../utils/eventQueries');
 
 const router = express.Router();
 
@@ -49,7 +50,6 @@ router.post(
                     };
                 }
 
-                const id = crypto.randomUUID();
                 const totalPrice = event.ticket_price * tickets;
 
                 // Decrease available seats atomically.
@@ -68,28 +68,47 @@ router.post(
                     };
                 }
 
-                db.prepare(`
-                    INSERT INTO bookings (
-                        id,
-                        user_id,
-                        event_id,
+                const existingBooking = db.prepare(`
+                    SELECT id FROM bookings
+                    WHERE user_id = ? AND event_id = ? AND status = 'confirmed'
+                `).get(req.user.id, event.id);
+
+                let bookingId;
+                if (existingBooking) {
+                    bookingId = existingBooking.id;
+                    db.prepare(`
+                        UPDATE bookings
+                        SET tickets = tickets + ?,
+                            total_price = total_price + ?,
+                            booked_at = CURRENT_TIMESTAMP,
+                            updated_at = CURRENT_TIMESTAMP
+                        WHERE id = ?
+                    `).run(tickets, totalPrice, bookingId);
+                } else {
+                    bookingId = crypto.randomUUID();
+                    db.prepare(`
+                        INSERT INTO bookings (
+                            id,
+                            user_id,
+                            event_id,
+                            tickets,
+                            total_price,
+                            booked_at,
+                            status
+                        )
+                        VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, 'confirmed')
+                    `).run(
+                        bookingId,
+                        req.user.id,
+                        event.id,
                         tickets,
-                        total_price,
-                        booked_at,
-                        status
-                    )
-                    VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP, 'confirmed')
-                `).run(
-                    id,
-                    req.user.id,
-                    event.id,
-                    tickets,
-                    totalPrice
-                );
+                        totalPrice
+                    );
+                }
 
                 const booking = db.prepare(`
                     SELECT * FROM bookings WHERE id = ?
-                `).get(id);
+                `).get(bookingId);
 
                 return {
                     status: 201,
@@ -105,6 +124,12 @@ router.post(
             return res.status(result.status).json(result.body);
 
         } catch (error) {
+            if (error.code === 'SQLITE_CONSTRAINT_UNIQUE') {
+                return res.status(409).json({
+                    error: 'You already have an active booking for this event'
+                });
+            }
+
             console.error('Booking error:', error);
 
             return res.status(500).json({
@@ -144,9 +169,7 @@ router.post(
                 });
             }
 
-            const event = db.prepare(`
-                SELECT * FROM events WHERE id = ?
-            `).get(req.params.id);
+            const event = getEventWithSeats(req.params.id);
 
             return res.json({
                 message: 'Seats added successfully',

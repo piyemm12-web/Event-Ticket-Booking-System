@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const db = require('../express-sqlite/database/db');
 const { authenticateToken } = require('../middleware/auth');
 const authorizeRole = require('../middleware/authorize');
+const { EVENT_WITH_SEATS_SELECT, getEventWithSeats } = require('../utils/eventQueries');
 
 const router = express.Router();
 
@@ -157,8 +158,7 @@ function queryPaginatedEvents({ conditions, params, limit, cursor }) {
     }
 
     const rows = db.prepare(`
-        SELECT *
-        FROM events
+        ${EVENT_WITH_SEATS_SELECT}
         WHERE ${queryConditions.join(' AND ')}
         ORDER BY event_datetime ASC, id ASC
         LIMIT ?
@@ -228,9 +228,7 @@ router.post(
                 req.user.id
             );
 
-            const createdEvent = db.prepare(`
-                SELECT * FROM events WHERE id = ?
-            `).get(id);
+            const createdEvent = getEventWithSeats(id);
 
             return res.status(201).json({
                 message: 'Event created successfully',
@@ -387,11 +385,7 @@ router.get('/search', (req, res) => {
 // Get event by ID
 router.get('/:id', (req, res) => {
     try {
-        const event = db.prepare(`
-            SELECT *
-            FROM events
-            WHERE id = ?
-        `).get(req.params.id);
+        const event = getEventWithSeats(req.params.id);
 
         if (!event) {
             return res.status(404).json({
@@ -460,9 +454,7 @@ router.put(
                 });
             }
 
-            const updatedEvent = db.prepare(`
-                SELECT * FROM events WHERE id = ?
-            `).get(req.params.id);
+            const updatedEvent = getEventWithSeats(req.params.id);
 
             return res.json({
                 message: 'Event updated successfully',

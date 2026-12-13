@@ -110,6 +110,29 @@ describe('Booking API', () => {
             expect(event.seats_available).toBe(7);
         });
 
+        test('should append tickets when user books the same event again', async () => {
+            const first = await book(2);
+            expect(first.status).toBe(201);
+            expect(first.body.booking.tickets).toBe(2);
+            expect(first.body.booking.total_price).toBe(1000);
+
+            const second = await book(3);
+            expect(second.status).toBe(201);
+            expect(second.body.booking.id).toBe(first.body.booking.id);
+            expect(second.body.booking.tickets).toBe(5);
+            expect(second.body.booking.total_price).toBe(2500);
+
+            const event = db.prepare(`
+                SELECT seats_available FROM events WHERE id = ?
+            `).get(eventId);
+            expect(event.seats_available).toBe(5);
+
+            const eventRes = await request(app).get(`/api/events/${eventId}`);
+            expect(eventRes.status).toBe(200);
+            expect(eventRes.body.event.booked_seats).toBe(5);
+            expect(eventRes.body.event.total_seats).toBe(10);
+        });
+
         test('should reject unauthenticated booking', async () => {
             const response = await request(app)
                 .post(`/api/events/${eventId}/book`)

@@ -7,6 +7,8 @@ export interface EventItem {
   event_datetime: string
   ticket_price: number
   seats_available: number
+  booked_seats?: number
+  total_seats?: number
   title?: string
   location?: string
   event_date?: string
@@ -24,6 +26,8 @@ export interface EventPayload {
   event_datetime: string
   ticket_price: number
   seats_available: number
+  booked_seats?: number
+  total_seats?: number
 }
 
 export interface EventSearchParams {

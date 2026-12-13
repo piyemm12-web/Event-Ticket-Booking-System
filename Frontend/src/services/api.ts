@@ -4,6 +4,7 @@ import type {
   LoginResponse,
   RegisterResponse,
 } from '../types/auth'
+import type { BookingItem } from '../types/booking'
 import type {
   EventItem,
   EventPayload,
@@ -150,6 +151,40 @@ export function addEventSeats(
     {
       method: 'POST',
       body: JSON.stringify({ seats }),
+    },
+    token
+  )
+}
+
+export function bookEvent(
+  token: string,
+  eventId: string,
+  tickets: number
+): Promise<{ message: string; booking: BookingItem }> {
+  return apiRequest<{ message: string; booking: BookingItem }>(
+    `/api/events/${eventId}/book`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ tickets }),
+    },
+    token
+  )
+}
+
+export function fetchMyBookings(
+  token: string
+): Promise<{ bookings: BookingItem[] }> {
+  return apiRequest<{ bookings: BookingItem[] }>('/api/bookings/me', {}, token)
+}
+
+export function cancelBooking(
+  token: string,
+  bookingId: string
+): Promise<{ message: string; booking: BookingItem }> {
+  return apiRequest<{ message: string; booking: BookingItem }>(
+    `/api/bookings/${bookingId}/cancel`,
+    {
+      method: 'POST',
     },
     token
   )

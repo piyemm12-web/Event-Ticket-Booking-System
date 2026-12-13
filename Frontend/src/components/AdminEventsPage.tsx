@@ -104,14 +104,21 @@ export function AdminEventsPage({ token }: AdminEventsPageProps) {
   }, [events, searchQuery])
 
   const stats = useMemo(() => {
-    const totalSeats = events.reduce((sum, ev) => sum + (ev.seats_available || 0), 0)
+    const totalOpen = events.reduce((sum, ev) => sum + (ev.seats_available || 0), 0)
+    const totalBooked = events.reduce((sum, ev) => sum + (ev.booked_seats || 0), 0)
+    const totalCapacity = events.reduce(
+      (sum, ev) => sum + (ev.total_seats ?? (ev.seats_available || 0) + (ev.booked_seats || 0)),
+      0
+    )
     const avgPrice =
       events.length > 0
         ? events.reduce((sum, ev) => sum + (ev.ticket_price || 0), 0) / events.length
         : 0
     return {
       totalEvents: events.length,
-      totalSeats,
+      totalOpen,
+      totalBooked,
+      totalCapacity,
       avgPrice,
     }
   }, [events])
@@ -268,8 +275,8 @@ export function AdminEventsPage({ token }: AdminEventsPageProps) {
             Events
           </h1>
           <p className="text-sm text-neutral-500">
-            {stats.totalEvents} active · {stats.totalSeats} seats open · avg{' '}
-            {formatPrice(Math.round(stats.avgPrice))}
+            {stats.totalEvents} active · {stats.totalBooked} booked · {stats.totalOpen} open ·{' '}
+            {stats.totalCapacity} total seats · avg {formatPrice(Math.round(stats.avgPrice))}
           </p>
         </div>
 
@@ -504,6 +511,8 @@ export function AdminEventsPage({ token }: AdminEventsPageProps) {
                 const isAdding = addingSeatsId === ev.id
                 const isDeleting = deletingId === ev.id
                 const seatValue = seatInputs[ev.id] ?? '10'
+                const bookedSeats = ev.booked_seats ?? 0
+                const totalSeats = ev.total_seats ?? ev.seats_available + bookedSeats
 
                 return (
                   <article
@@ -536,7 +545,7 @@ export function AdminEventsPage({ token }: AdminEventsPageProps) {
                           </span>
                           <span className="text-neutral-300">·</span>
                           <span className="font-medium text-black">
-                            {ev.seats_available} seats
+                            {bookedSeats} booked / {totalSeats} total ({ev.seats_available} open)
                           </span>
                         </div>
                       </div>
