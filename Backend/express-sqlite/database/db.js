@@ -21,12 +21,21 @@ db.pragma("busy_timeout = 5000");
 db.pragma("synchronous = NORMAL");
 
 // Execute users table SQL
-const usersTableSQL = fs.readFileSync(
-    path.join(__dirname, "migrations", "001_create_users.sql"),
-    "utf8"
-);
+const migrationsDir = path.join(__dirname, "migrations");
 
-db.exec(usersTableSQL);
+const migrationFiles = [
+    "001_create_users.sql",
+    "002_create_events.sql"
+];
+
+for (const file of migrationFiles) {
+    const sql = fs.readFileSync(
+        path.join(migrationsDir, file),
+        "utf8"
+    );
+
+    db.exec(sql);
+}
 
 console.log("SQLite connected successfully!");
 

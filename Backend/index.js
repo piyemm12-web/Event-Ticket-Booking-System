@@ -4,6 +4,7 @@ const users = db.prepare("SELECT * FROM users").all();
 const express = require('express');
 const authRoutes = require('./routes/auth');
 const { authenticateToken } = require('./middleware/auth');
+const eventRoutes = require('./routes/events');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -15,6 +16,7 @@ app.get('/', (req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/events', eventRoutes);
 
 app.get('/api/protected', authenticateToken, (req, res) => {
   res.json({ message: 'Access granted', user: req.user });
